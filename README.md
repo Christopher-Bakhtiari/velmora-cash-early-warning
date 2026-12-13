@@ -1,77 +1,42 @@
-# Velmora Cash Early Warning
+# Data generator
 
-**Predicting late-paying invoices before they fall due: Power BI + Machine Learning on Microsoft Fabric.**
+Creates three years (Jan 2024 to Dec 2026) of synthetic ERP data for **Velmora Components GmbH**, a fictional German manufacturer of valves, fittings and seals.
 
-> Reporting tells you DSO went up last quarter. This tells you which invoices will be late next month.
+## Run it
 
-![Status](https://img.shields.io/badge/Status-In_progress-F97316?style=flat-square)
-![Microsoft Fabric](https://img.shields.io/badge/Microsoft_Fabric-117865?style=flat-square)
-![Power BI](https://img.shields.io/badge/Power_BI-F2C811?style=flat-square)
-![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
-![LightGBM](https://img.shields.io/badge/LightGBM-2E7D32?style=flat-square)
-
-*Built in public. Follow along on [LinkedIn](https://www.linkedin.com/in/chris-bakhtiari-businessintelligence).*
-
----
-
-## The business problem
-
-Velmora Components GmbH (fictional) grows revenue about 10% a year, yet in 2026 cash is tight. DSO rose from about 45 to about 60 days. Finance blames customers, sales blames operations, and nobody sees the next problem coming.
-
-This project answers four CFO questions:
-
-1. How much cash is tied up in receivables, and is it getting worse?
-2. Why: which segments, customers and operational causes?
-3. Which open invoices will be paid late in the next 30 and 60 days, and how many € are at risk?
-4. What should credit control do this week?
-
-## The approach
-
-```
-ERP data ──► Fabric lakehouse ──► ML notebook ──► Data Activator alerts ──► Credit control acts
-                   │                    │                                          │
-                   ▼                    ▼                                          │
-           Power BI: why        Power BI: early warning                            │
-                   ▲                                                               │
-                   └──────────────── payments land in next week's data ◄───────────┘
+```bash
+pip install -r requirements.txt
+python generate_velmora_data.py          # writes 12 CSV files to ./output
+python check_story.py                    # prints the business story the data tells
 ```
 
-- **Looking back (BI):** cash overview, DSO bridge, root causes from late deliveries to disputes to late payment
-- **Looking ahead (ML):** weekly probability that each open invoice will be paid late, with the top 3 reasons per invoice
-- **Acting (alerts):** CFO, credit controller and account manager are notified before the invoice is overdue
+Same seed, same data: `python generate_velmora_data.py --seed 42` (default).
 
-## Key findings
+## What's in the data
 
-*To be added once the analysis is complete.*
+| Table | Rows | Grain |
+|---|---|---|
+| dim_date | 1,277 | Day |
+| dim_customer | 151 | Customer (OEM, distributor, aftermarket) |
+| dim_product | 200 | SKU (valves, fittings, seals) |
+| dim_production_line | 3 | Production line |
+| fact_sales_order_line | ~43,000 | Order line |
+| fact_delivery | ~43,000 | Delivery of an order line |
+| fact_invoice | ~18,500 | Invoice (one per order) |
+| fact_payment | ~17,600 | Payment (open invoices have none) |
+| fact_dispute | ~1,900 | Invoice dispute |
+| fact_inventory_monthly | 36 | Month-end inventory |
+| fact_payables_monthly | 36 | Month-end payables |
+| fact_gl_revenue_monthly | 36 | Revenue as booked in the GL (for reconciliation) |
 
-## Screenshots
+## The story built into the data
 
-*To be added.*
+| Year | What happens | What the KPIs show |
+|---|---|---|
+| 2024 | Healthy baseline | DSO about 44 days, OTIF about 97% |
+| 2025 | Line 2 (fittings) degrades from April; a large new OEM joins in March on 90-day terms; 10 distributors start paying later from July | OTIF falls to about 83%; disputes rise |
+| 2026 | Revenue still grows, but cash is tight | DSO about 60 days, OTIF about 80%, overdue share above 20% |
 
-## Repository structure
+**Early-warning signal for the ML model:** the stressed distributors pay about 3 days later each month, so a rising days-late trend appears months before they become badly late.
 
-```
-/docs         Business case, KPI dictionary, ML design, data model
-/generator    Python script that creates the synthetic ERP data
-/etl          Fabric notebooks: bronze → silver → gold
-/ml           Feature engineering, training, scoring
-/powerbi      Power BI project (PBIP / TMDL)
-/screenshots  Dashboard images and demo video
-```
-
-## KPI definitions
-
-See [`docs/`](docs/) for the full KPI dictionary: DSO, overdue share, aging, days late, dispute rate, collection effectiveness, OTIF, cash conversion cycle and € at risk.
-
-## Tech stack
-
-Microsoft Fabric (lakehouse, notebooks, Data Activator) · Power BI · Python · scikit-learn · LightGBM · SHAP · MLflow
-
-## About the data
-
-All data is **synthetic**, generated to mirror a German mid-size manufacturer, with realistic patterns deliberately built in. No real company, employer or client data is used.
-
-## Author
-
-**Christopher Bakhtiari**: engineer by training, BI Engineer connecting logistics, production and finance data.
-[GitHub](https://github.com/Christopher-Bakhtiari) · [LinkedIn](https://www.linkedin.com/in/chris-bakhtiari-businessintelligence)
+All names and figures are fictional.
